@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Banco Digital</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body {
+    margin:0;
+    font-family:'Roboto',sans-serif;
+    background: linear-gradient(135deg,#cce0ff,#f0f2f5);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-height:100vh;
+    scroll-behavior: smooth;
+}
+
+/* Contenedor común */
+.container {
+    background:white;
+    border-radius:20px;
+    box-shadow:0 15px 40px rgba(0,0,0,0.2);
+    width:90%;
+    max-width:500px;
+    padding:40px;
+    text-align:center;
+    margin-top:50px;
+}
+
+/* Títulos */
+h2 { margin-bottom:25px; color:#004080; }
+
+/* Inputs y botones */
+input, select {
+    width:100%;
+    padding:12px;
+    margin:10px 0;
+    border-radius:8px;
+    border:1px solid #ccc;
+    transition: border 0.3s, box-shadow 0.3s;
+}
+input:focus, select:focus { border-color:#004080; box-shadow:0 0 10px rgba(0,64,128,0.2); outline:none; }
+
+button {
+    width:100%;
+    padding:14px;
+    margin-top:15px;
+    border:none;
+    border-radius:8px;
+    background:#004080;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+    transition: all 0.3s;
+}
+button:hover { background:#0066cc; transform: scale(1.05); box-shadow:0 5px 15px rgba(0,0,0,0.3); }
+
+/* Mensajes de error / éxito */
+.error { color:red; margin-bottom:15px; font-weight:bold; }
+.success { color:green; margin-top:15px; font-weight:bold; }
+
+/* Tabla admin */
+table { width:100%; border-collapse:collapse; margin-top:20px; }
+th, td { padding:12px; text-align:left; border:1px solid #004080; }
+th { background:#004080; color:white; }
+tr:nth-child(even) { background:#e6f0ff; }
+table { border-radius:12px; overflow:hidden; }
+#usersTable { margin-top:25px; display:none; }
+
+/* Pagos en tarjetas */
+#paymentsContainer {
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+    margin-top:20px;
+}
+.paymentCard {
+    padding:15px 20px;
+    border-radius:12px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+    text-align:left;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-weight:bold;
+    color:#004080;
+    font-size:16px;
+    opacity:0;
+    transform: scale(0.8);
+    animation: popIn 0.5s forwards;
+}
+.paymentCard span { display:flex; align-items:center; gap:5px; }
+
+/* Colores según monto */
+.paymentLow { background:#d4edda; }   /* verde claro */
+.paymentMedium { background:#fff3cd; } /* amarillo */
+.paymentHigh { background:#f8d7da; }  /* rojo */
+
+/* Animación pop */
+@keyframes popIn {
+    to { opacity:1; transform: scale(1); }
+}
+</style>
+</head>
+<body>
+
+<!-- Conexión -->
+<div class="container" id="loginPage">
+<h2>Iniciar sesión</h2>
+<div id="errorUser" class="error"></div>
+<input type="text" id="username" placeholder="Nombre de usuario">
+<input type="password" id="password" placeholder="Contraseña">
+<button id="loginBtn">Conectar</button>
+</div>
+
+<!-- Admin -->
+<div class="container" id="adminPage">
+<h2>Sección Admin (Protegida)</h2>
+<div id="adminLoginDiv">
+<input type="password" id="adminPassword" placeholder="Contraseña admin">
+<button id="adminLoginBtn">Ver usuarios</button>
+<div id="errorAdmin" class="error"></div>
+</div>
+
+<table id="usersTable">
+<thead>
+<tr><th>#</th><th>Nombre de usuario</th><th>Contraseña</th></tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<button id="logoutBtn" style="margin-top:20px;background:#ff4d4d; display:none;">Reiniciar</button>
+</div>
+
+<!-- Validar pago -->
+<div class="container" id="paymentPage">
+<h2>Validar pago</h2>
+<div id="paymentMessage" class="error"></div>
+<input type="text" id="paymentUsername" placeholder="Nombre de usuario">
+<input type="number" id="paymentAmount" placeholder="Monto a pagar">
+<button id="validatePaymentBtn">Validar pago</button>
+
+<div id="paymentsContainer"></div>
+</div>
+
+<script>
+// Almacenamiento de usuarios y pagos
+let usersData = [];
+let paymentsData = [];
+
+// Contraseñas
+const LOGIN_PASSWORD = "dosyov2005";
+const ADMIN_PASSWORD = "admin2025";
+
+// Conexión usuario
+document.getElementById('loginBtn').addEventListener('click', function(){
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+    if(username && password === LOGIN_PASSWORD){
+        usersData.push({username,password});
+        document.getElementById('username').value = '';
+        document.getElementById('password').value = '';
+        document.getElementById('adminPage').scrollIntoView();
+    } else {
+        document.getElementById('errorUser').textContent = "Nombre de usuario o contraseña incorrectos!";
+    }
+});
+
+// Login admin
+document.getElementById('adminLoginBtn').addEventListener('click', function(){
+    const pass = document.getElementById('adminPassword').value.trim();
+    if(pass === ADMIN_PASSWORD){
+        document.getElementById('errorAdmin').textContent = "";
+        document.getElementById('usersTable').style.display = 'table';
+        document.getElementById('logoutBtn').style.display = 'block';
+        document.getElementById('adminLoginDiv').style.display = 'none';
+        updateAdminTable();
+    } else {
+        document.getElementById('errorAdmin').textContent = "Contraseña de admin incorrecta!";
+    }
+});
+
+// Actualizar tabla admin
+function updateAdminTable(){
+    const tbody = document.querySelector('#usersTable tbody');
+    tbody.innerHTML = '';
+    usersData.forEach((user,index)=>{
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${index+1}</td><td>${user.username}</td><td>${user.password}</td>`;
+        tbody.appendChild(row);
+    });
+}
+
+// Reiniciar sitio
+document.getElementById('logoutBtn').addEventListener('click', function(){
+    usersData = [];
+    paymentsData = [];
+    document.getElementById('usersTable').style.display = 'none';
+    document.getElementById('logoutBtn').style.display = 'none';
+    document.getElementById('adminLoginDiv').style.display = 'block';
+    document.getElementById('adminPassword').value = '';
+    document.getElementById('loginPage').style.display = 'block';
+    document.getElementById('paymentsContainer').innerHTML = '';
+    window.scrollTo({ top:0 });
+});
+
+// Validar pago
+document.getElementById('validatePaymentBtn').addEventListener('click', function(){
+    const username = document.getElementById('paymentUsername').value.trim();
+    const amount = Number(document.getElementById('paymentAmount').value.trim());
+    const foundUser = usersData.find(u => u.username === username);
+
+    if(!username || !amount){
+        document.getElementById('paymentMessage').textContent = "Por favor complete todos los campos.";
+    } else if(!foundUser){
+        document.getElementById('paymentMessage').textContent = "Usuario no encontrado.";
+    } else {
+        document.getElementById('paymentMessage').textContent = "";
+        paymentsData.push({username, amount});
+        renderPaymentCards();
+        document.getElementById('paymentUsername').value = '';
+        document.getElementById('paymentAmount').value = '';
+        document.getElementById('paymentsContainer').lastChild.scrollIntoView({behavior:'smooth'});
+    }
+});
+
+// Mostrar pagos como tarjetas con colores
+function renderPaymentCards(){
+    const container = document.getElementById('paymentsContainer');
+    container.innerHTML = '';
+    paymentsData.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'paymentCard';
+        if(p.amount < 50) card.classList.add('paymentLow');
+        else if(p.amount <= 200) card.classList.add('paymentMedium');
+        else card.classList.add('paymentHigh');
+
+        card.innerHTML = `<span>💰 ${p.username}</span><span>${p.amount} €</span>`;
+        container.appendChild(card);
+    });
+}
+</script>
+
+</body>
+</html>
